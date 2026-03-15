@@ -1,15 +1,15 @@
 // ContentView.swift
 // Main host app view for Node Memory Leak Detector
 
-import SwiftUI
 import AppKit
+import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var appState: AppState
     @State private var selectedProcessID: Int32?
     @State private var toast: InAppToast?
     @State private var toastDismissTask: Task<Void, Never>?
-    
+
     var body: some View {
         VStack(spacing: 0) {
             headerView
@@ -44,15 +44,17 @@ struct ContentView: View {
         }
         .onChange(of: appState.processes) { _, processes in
             if let selectedProcessID,
-               !processes.contains(where: { $0.pid == selectedProcessID }) {
+                !processes.contains(where: { $0.pid == selectedProcessID })
+            {
                 self.selectedProcessID = nil
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .appToast)) { notification in
             guard let title = notification.userInfo?["title"] as? String,
-                  let message = notification.userInfo?["message"] as? String,
-                  let styleRaw = notification.userInfo?["style"] as? String,
-                  let style = AppToastStyle(rawValue: styleRaw) else {
+                let message = notification.userInfo?["message"] as? String,
+                let styleRaw = notification.userInfo?["style"] as? String,
+                let style = AppToastStyle(rawValue: styleRaw)
+            else {
                 return
             }
 
@@ -85,7 +87,8 @@ struct ContentView: View {
 
     private var compactMainView: some View {
         GeometryReader { geometry in
-            let listHeight = selectedProcess == nil
+            let listHeight =
+                selectedProcess == nil
                 ? geometry.size.height
                 : max(180, geometry.size.height * 0.36)
 
@@ -102,19 +105,19 @@ struct ContentView: View {
             }
         }
     }
-    
+
     private var headerView: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "memorychip")
                     .font(.title2)
                     .foregroundColor(.accentColor)
-                
+
                 Text("Node Processes")
                     .font(.headline)
-                
+
                 Spacer()
-                
+
                 Text("\(appState.processes.count)")
                     .font(.caption)
                     .padding(.horizontal, 8)
@@ -122,15 +125,15 @@ struct ContentView: View {
                     .background(Color.secondary.opacity(0.2))
                     .clipShape(Capsule())
             }
-            
+
             HStack {
                 Text("Total RSS:")
                     .foregroundColor(.secondary)
                 Text(totalRSSFormatted)
                     .fontWeight(.medium)
-                
+
                 Spacer()
-                
+
                 if let lastRefresh = appState.lastRefresh {
                     Text("Updated \(lastRefresh, formatter: timeFormatter)")
                         .font(.caption)
@@ -138,7 +141,7 @@ struct ContentView: View {
                 }
             }
             .font(.caption)
-            
+
             // Mini sparkline for total RSS
             if let snapshot = AppGroupSnapshotStore().load(), !snapshot.totalRSSHistory.isEmpty {
                 SparklineView(samples: Array(snapshot.totalRSSHistory.suffix(30)), height: 25)
@@ -148,35 +151,35 @@ struct ContentView: View {
         .padding()
         .background(Color(nsColor: .windowBackgroundColor))
     }
-    
+
     private var emptyStateView: some View {
         VStack(spacing: 16) {
             Spacer()
-            
+
             Image(systemName: "cpu")
                 .font(.system(size: 48))
                 .foregroundColor(.secondary)
-            
+
             Text("No Node.js Processes")
                 .font(.headline)
                 .foregroundColor(.secondary)
-            
+
             Text("Start a Node.js application to see it here")
                 .font(.caption)
                 .foregroundColor(.secondary)
-            
+
             Button("Refresh") {
                 Task {
                     await appState.refresh()
                 }
             }
             .buttonStyle(.bordered)
-            
+
             Spacer()
         }
         .frame(maxWidth: .infinity)
     }
-    
+
     private var processList: some View {
         List(selection: $selectedProcessID) {
             ForEach(appState.processes) { process in
@@ -187,18 +190,18 @@ struct ContentView: View {
                         await appState.refresh()
                     }
                 }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selectedProcessID = process.pid
-                    }
-                    .tag(process.pid)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    selectedProcessID = process.pid
+                }
+                .tag(process.pid)
             }
         }
         .listStyle(.sidebar)
     }
-    
+
     // MARK: - Toolbar
-    
+
     @ViewBuilder
     private var toolbarButtons: some View {
         Button {
@@ -211,9 +214,9 @@ struct ContentView: View {
         .disabled(appState.isRefreshing)
         .keyboardShortcut("r", modifiers: .command)
     }
-    
+
     // MARK: - Helpers
-    
+
     private var totalRSSFormatted: String {
         let total = appState.processes.reduce(0) { $0 + $1.rssMB }
         if total >= 1024 {
@@ -222,7 +225,7 @@ struct ContentView: View {
             return String(format: "%.0f MB", total)
         }
     }
-    
+
     private var timeFormatter: DateFormatter {
         let formatter = DateFormatter()
         formatter.timeStyle = .short
@@ -307,7 +310,8 @@ private struct WindowAutoSizer: NSViewRepresentable {
         DispatchQueue.main.async {
             guard let window = view.window else { return }
 
-            let screenWidth = window.screen?.visibleFrame.width ?? NSScreen.main?.visibleFrame.width ?? 1440
+            let screenWidth =
+                window.screen?.visibleFrame.width ?? NSScreen.main?.visibleFrame.width ?? 1440
             let targetWidth = max(380, min(560, screenWidth / 3))
             let targetSize = NSSize(width: targetWidth, height: 620)
 
@@ -323,42 +327,42 @@ struct ProcessRowView: View {
     let process: NodeProcess
     var onKill: ((Int32) -> Void)?
     @State private var showingKillConfirmation = false
-    
+
     var body: some View {
         HStack {
             // Leak indicator
             if let severity = process.leakSeverity {
                 LeakBadge(severity: severity)
             }
-            
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(process.label)
                     .font(.system(.body, design: .monospaced))
                     .lineLimit(1)
-                
+
                 HStack(spacing: 6) {
                     Text("PID \(process.pid)")
                         .font(.caption)
                         .foregroundColor(.secondary)
-                    
+
                     if let ports = process.formattedPorts {
                         Text(":")
                             .font(.caption)
                             .foregroundColor(.secondary.opacity(0.5))
-                        
+
                         Text(ports)
                             .font(.caption)
                             .foregroundColor(.blue)
                     }
                 }
             }
-            
+
             Spacer()
-            
+
             Text(process.formattedRSS)
                 .font(.system(.body, design: .monospaced))
                 .foregroundColor(process.leakSeverity != nil ? .orange : .primary)
-            
+
             // Kill button
             Button {
                 showingKillConfirmation = true
@@ -394,7 +398,7 @@ struct ProcessRowView: View {
 
 struct LeakBadge: View {
     let severity: LeakSeverity
-    
+
     var body: some View {
         Text(severity.rawValue)
             .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -411,18 +415,18 @@ struct LeakBadge: View {
 struct ProcessDetailView: View {
     let process: NodeProcess
     @State private var history: PIDHistory?
-    
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 // Header
                 processHeader
-                
+
                 Divider()
-                
+
                 // Memory chart
                 memoryChartSection
-                
+
                 // Leak analysis (if applicable)
                 if let details = process.leakDetails {
                     Divider()
@@ -440,7 +444,7 @@ struct ProcessDetailView: View {
             loadHistory()
         }
     }
-    
+
     private var processHeader: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
@@ -448,51 +452,53 @@ struct ProcessDetailView: View {
                     Text(process.label)
                         .font(.title2)
                         .fontWeight(.semibold)
-                    
+
                     if let severity = process.leakSeverity {
                         LeakBadge(severity: severity)
                     }
                 }
-                
+
                 Text("PID: \(process.pid)")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
-            
+
             Spacer()
-            
+
             VStack(alignment: .trailing) {
                 Text(process.formattedRSS)
                     .font(.title)
                     .fontWeight(.bold)
                     .foregroundColor(process.leakSeverity != nil ? .orange : .primary)
-                
+
                 Text("Resident Memory")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
         }
     }
-    
+
     private var memoryChartSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Memory History")
                 .font(.headline)
-            
+
             if let history = history, !history.samples.isEmpty {
                 SparklineView(
                     samples: history.samples,
-                    lineColor: process.leakSeverity == .critical ? .red : 
-                              (process.leakSeverity == .warning ? .orange : .blue),
-                    fillColor: process.leakSeverity == .critical ? .red.opacity(0.2) :
-                              (process.leakSeverity == .warning ? .orange.opacity(0.2) : .blue.opacity(0.2)),
+                    lineColor: process.leakSeverity == .critical
+                        ? .red : (process.leakSeverity == .warning ? .orange : .blue),
+                    fillColor: process.leakSeverity == .critical
+                        ? .red.opacity(0.2)
+                        : (process.leakSeverity == .warning
+                            ? .orange.opacity(0.2) : .blue.opacity(0.2)),
                     height: 120,
                     showMinMax: true
                 )
                 .padding()
                 .background(Color(nsColor: .controlBackgroundColor))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                
+
                 // Stats
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     statItem(title: "Samples", value: "\(history.samples.count)")
@@ -511,16 +517,16 @@ struct ProcessDetailView: View {
             }
         }
     }
-    
+
     @ViewBuilder
     private func leakAnalysisSection(details: LeakDetails) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Why Flagged?")
                     .font(.headline)
-                
+
                 Spacer()
-                
+
                 if let severity = process.leakSeverity {
                     Text(severity == .critical ? "Critical" : "Warning")
                         .font(.caption)
@@ -528,7 +534,7 @@ struct ProcessDetailView: View {
                         .foregroundColor(severity == .critical ? .red : .orange)
                 }
             }
-            
+
             VStack(spacing: 8) {
                 analysisRow(
                     title: "Net Growth",
@@ -536,28 +542,28 @@ struct ProcessDetailView: View {
                     description: "Memory increase over window",
                     isWarning: details.netGrowthMB >= 200
                 )
-                
+
                 analysisRow(
                     title: "Growth Rate",
                     value: String(format: "%.0f%%", details.growthPercent * 100),
                     description: "Percentage increase from start",
                     isWarning: details.growthPercent >= 0.30
                 )
-                
+
                 analysisRow(
                     title: "Slope",
                     value: String(format: "%.2f MB/min", details.slopeMBPerMin),
                     description: "Average growth rate",
                     isWarning: details.slopeMBPerMin >= 1.5
                 )
-                
+
                 analysisRow(
                     title: "Drop Ratio",
                     value: String(format: "%.0f%%", details.dropRatio * 100),
                     description: "Intervals with memory decrease",
                     isWarning: details.dropRatio <= 0.20
                 )
-                
+
                 if details.consecutiveEvaluations > 0 {
                     analysisRow(
                         title: "Consecutive",
@@ -572,8 +578,10 @@ struct ProcessDetailView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
-    
-    private func analysisRow(title: String, value: String, description: String, isWarning: Bool) -> some View {
+
+    private func analysisRow(title: String, value: String, description: String, isWarning: Bool)
+        -> some View
+    {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -582,15 +590,15 @@ struct ProcessDetailView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
-            
+
             Spacer()
-            
+
             Text(value)
                 .font(.system(.body, design: .monospaced))
                 .foregroundColor(isWarning ? .orange : .primary)
         }
     }
-    
+
     private func statItem(title: String, value: String) -> some View {
         VStack(alignment: .center, spacing: 2) {
             Text(value)
@@ -604,13 +612,13 @@ struct ProcessDetailView: View {
         }
         .frame(maxWidth: .infinity)
     }
-    
+
     private func loadHistory() {
         if let snapshot = AppGroupSnapshotStore().load() {
             history = snapshot.perPIDHistory[process.pid]
         }
     }
-    
+
     private func formatMB(_ mb: Double) -> String {
         if mb >= 1024 {
             return String(format: "%.1f GB", mb / 1024)
@@ -618,7 +626,7 @@ struct ProcessDetailView: View {
             return String(format: "%.0f MB", mb)
         }
     }
-    
+
     private func formatWindow(_ samples: [Sample]) -> String {
         guard let first = samples.first, let last = samples.last else { return "N/A" }
         let hours = last.timestamp.timeIntervalSince(first.timestamp) / 3600
@@ -633,10 +641,10 @@ struct ProcessDetailView: View {
 // MARK: - Preview
 
 #if DEBUG
-struct ContentView_Previews: PreviewProvider {
-    static var previews: some View {
-        ContentView()
-            .environmentObject(AppState())
+    struct ContentView_Previews: PreviewProvider {
+        static var previews: some View {
+            ContentView()
+                .environmentObject(AppState())
+        }
     }
-}
 #endif

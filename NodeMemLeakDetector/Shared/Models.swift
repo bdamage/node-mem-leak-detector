@@ -9,9 +9,9 @@ enum SharedContainerConfig {
 
     static var useAppGroup: Bool {
         #if DEBUG
-        return ProcessInfo.processInfo.environment["NODE_MEM_USE_APP_GROUP"] == "1"
+            return ProcessInfo.processInfo.environment["NODE_MEM_USE_APP_GROUP"] == "1"
         #else
-        return true
+            return true
         #endif
     }
 }
@@ -26,16 +26,16 @@ struct NodeProcess: Codable, Identifiable, Equatable, Hashable {
     var listeningPorts: [UInt16]?
     var leakSeverity: LeakSeverity?
     var leakDetails: LeakDetails?
-    
+
     func hash(into hasher: inout Hasher) {
         hasher.combine(pid)
     }
-    
+
     var formattedPorts: String? {
         guard let ports = listeningPorts, !ports.isEmpty else { return nil }
         return ports.map { String($0) }.joined(separator: ", ")
     }
-    
+
     var formattedRSS: String {
         if rssMB >= 1024 {
             return String(format: "%.1f GB", rssMB / 1024)
@@ -48,7 +48,7 @@ struct NodeProcess: Codable, Identifiable, Equatable, Hashable {
 enum LeakSeverity: String, Codable {
     case warning = "LEAK?"
     case critical = "LEAK!"
-    
+
     var color: String {
         switch self {
         case .warning: return "orange"
@@ -92,7 +92,7 @@ struct Snapshot: Codable {
     var totalRSSHistory: [Sample]
     var lastUpdated: Date
     var notificationLog: [NotificationLogEntry]?
-    
+
     init(
         schemaVersion: Int = Snapshot.currentSchemaVersion,
         processes: [NodeProcess],
@@ -121,21 +121,21 @@ struct NotificationLogEntry: Codable {
 class Settings: ObservableObject {
     static let shared = Settings()
     static let supportedRefreshIntervalsMinutes: [Int] = [1, 2, 5, 10, 15, 30, 60]
-    
+
     private let defaults: UserDefaults
-    
+
     @Published var samplingIntervalMinutes: Int {
         didSet {
             defaults.set(samplingIntervalMinutes, forKey: "samplingIntervalMinutes")
         }
     }
-    
+
     @Published var sensitivity: Sensitivity {
         didSet {
             defaults.set(sensitivity.rawValue, forKey: "sensitivity")
         }
     }
-    
+
     @Published var notificationsEnabled: Bool {
         didSet {
             defaults.set(notificationsEnabled, forKey: "notificationsEnabled")
@@ -147,38 +147,42 @@ class Settings: ObservableObject {
             defaults.set(launchAtLoginEnabled, forKey: "launchAtLoginEnabled")
         }
     }
-    
+
     @Published var quietHoursStart: Int {
         didSet {
             defaults.set(quietHoursStart, forKey: "quietHoursStart")
         }
     }
-    
+
     @Published var quietHoursEnd: Int {
         didSet {
             defaults.set(quietHoursEnd, forKey: "quietHoursEnd")
         }
     }
-    
+
     @Published var quietHoursEnabled: Bool {
         didSet {
             defaults.set(quietHoursEnabled, forKey: "quietHoursEnabled")
         }
     }
-    
+
     init() {
         if SharedContainerConfig.useAppGroup,
-           let groupDefaults = UserDefaults(suiteName: SharedContainerConfig.appGroupIdentifier) {
+            let groupDefaults = UserDefaults(suiteName: SharedContainerConfig.appGroupIdentifier)
+        {
             self.defaults = groupDefaults
         } else {
             self.defaults = .standard
         }
 
         let savedInterval = defaults.object(forKey: "samplingIntervalMinutes") as? Int ?? 5
-        self.samplingIntervalMinutes = Settings.supportedRefreshIntervalsMinutes.contains(savedInterval) ? savedInterval : 5
-        self.sensitivity = Sensitivity(rawValue: defaults.string(forKey: "sensitivity") ?? "medium") ?? .medium
+        self.samplingIntervalMinutes =
+            Settings.supportedRefreshIntervalsMinutes.contains(savedInterval) ? savedInterval : 5
+        self.sensitivity =
+            Sensitivity(rawValue: defaults.string(forKey: "sensitivity") ?? "medium") ?? .medium
         self.notificationsEnabled = defaults.object(forKey: "notificationsEnabled") as? Bool ?? true
-        self.launchAtLoginEnabled = defaults.object(forKey: "launchAtLoginEnabled") as? Bool ?? false
+        self.launchAtLoginEnabled =
+            defaults.object(forKey: "launchAtLoginEnabled") as? Bool ?? false
         self.quietHoursStart = defaults.object(forKey: "quietHoursStart") as? Int ?? 22
         self.quietHoursEnd = defaults.object(forKey: "quietHoursEnd") as? Int ?? 7
         self.quietHoursEnabled = defaults.object(forKey: "quietHoursEnabled") as? Bool ?? false
@@ -191,10 +195,10 @@ class Settings: ObservableObject {
         }
         return minutes == 1 ? "1 minute" : "\(minutes) minutes"
     }
-    
+
     enum Sensitivity: String, CaseIterable {
         case low, medium, high
-        
+
         var thresholds: LeakThresholds {
             switch self {
             case .low:
