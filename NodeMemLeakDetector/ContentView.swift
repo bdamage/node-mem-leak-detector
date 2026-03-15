@@ -180,7 +180,13 @@ struct ContentView: View {
     private var processList: some View {
         List(selection: $selectedProcessID) {
             ForEach(appState.processes) { process in
-                ProcessRowView(process: process)
+                ProcessRowView(process: process) { pid in
+                    _ = ProcessScanner.killProcess(pid: pid)
+                    Task {
+                        try? await Task.sleep(nanoseconds: 500_000_000)
+                        await appState.refresh()
+                    }
+                }
                     .contentShape(Rectangle())
                     .onTapGesture {
                         selectedProcessID = process.pid
@@ -315,6 +321,8 @@ private struct WindowAutoSizer: NSViewRepresentable {
 
 struct ProcessRowView: View {
     let process: NodeProcess
+    var onKill: ((Int32) -> Void)?
+    @State private var showingKillConfirmation = false
     
     var body: some View {
         HStack {
@@ -328,9 +336,21 @@ struct ProcessRowView: View {
                     .font(.system(.body, design: .monospaced))
                     .lineLimit(1)
                 
-                Text("PID \(process.pid)")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                HStack(spacing: 6) {
+                    Text("PID \(process.pid)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    
+                    if let ports = process.formattedPorts {
+                        Text(":")
+                            .font(.caption)
+                            .foregroundColor(.secondary.opacity(0.5))
+                        
+                        Text(ports)
+                            .font(.caption)
+                            .foregroundColor(.blue)
+                    }
+                }
             }
             
             Spacer()
@@ -338,6 +358,33 @@ struct ProcessRowView: View {
             Text(process.formattedRSS)
                 .font(.system(.body, design: .monospaced))
                 .foregroundColor(process.leakSeverity != nil ? .orange : .primary)
+            
+            // Kill button
+            Button {
+                showingKillConfirmation = true
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 14))
+                    .foregroundColor(.secondary.opacity(0.6))
+            }
+            .buttonStyle(.plain)
+            .help("Kill process")
+            .confirmationDialog(
+                "Kill \(process.label)?",
+                isPresented: $showingKillConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Kill (SIGTERM)", role: .destructive) {
+                    onKill?(process.pid)
+                }
+                Button("Force Kill (SIGKILL)", role: .destructive) {
+                    _ = ProcessScanner.killProcess(pid: process.pid, force: true)
+                    onKill?(process.pid)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("PID \(process.pid) will be terminated.")
+            }
         }
         .padding(.vertical, 4)
     }

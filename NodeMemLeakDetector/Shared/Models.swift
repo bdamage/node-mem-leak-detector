@@ -23,11 +23,17 @@ struct NodeProcess: Codable, Identifiable, Equatable, Hashable {
     let pid: Int32
     var label: String
     var rssMB: Double
+    var listeningPorts: [UInt16]?
     var leakSeverity: LeakSeverity?
     var leakDetails: LeakDetails?
     
     func hash(into hasher: inout Hasher) {
         hasher.combine(pid)
+    }
+    
+    var formattedPorts: String? {
+        guard let ports = listeningPorts, !ports.isEmpty else { return nil }
+        return ports.map { String($0) }.joined(separator: ", ")
     }
     
     var formattedRSS: String {

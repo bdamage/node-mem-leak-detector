@@ -44,10 +44,14 @@ class ProcessScanner {
             // Extract label
             let label = extractLabel(execPath: execPath, args: args)
             
+            // Get listening ports
+            let ports = getListeningPorts(pid: pid)
+            
             let process = NodeProcess(
                 pid: pid,
                 label: label,
                 rssMB: rssMB,
+                listeningPorts: ports.isEmpty ? nil : ports,
                 leakSeverity: nil,
                 leakDetails: nil
             )
@@ -55,6 +59,60 @@ class ProcessScanner {
         }
         
         return processes
+    }
+    
+    // MARK: - Port Detection
+    
+    /// Get listening ports for a PID using lsof
+    private func getListeningPorts(pid: Int32) -> [UInt16] {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+        task.arguments = ["-nP", "-iTCP", "-sTCP:LISTEN", "-p", "\(pid)", "-a"]
+        
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = FileHandle.nullDevice
+        
+        var ports: [UInt16] = []
+        
+        do {
+            try task.run()
+            task.waitUntilExit()
+            
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            if let output = String(data: data, encoding: .utf8) {
+                // Parse lsof output - looking for lines with port numbers
+                // Format: node    12345 user   23u  IPv4  0x...      0t0  TCP *:3000 (LISTEN)
+                let lines = output.components(separatedBy: .newlines)
+                for line in lines {
+                    // Extract port from patterns like *:3000 or 127.0.0.1:3000
+                    if let match = line.range(of: ":(\\d+)\\s*\\(LISTEN\\)", options: .regularExpression) {
+                        let portRange = line[match]
+                        let portString = portRange.replacing("(LISTEN)", with: "")
+                            .trimmingCharacters(in: .whitespaces)
+                            .split(separator: ":").last.map(String.init) ?? ""
+                        if let port = UInt16(portString.trimmingCharacters(in: .whitespaces)) {
+                            if !ports.contains(port) {
+                                ports.append(port)
+                            }
+                        }
+                    }
+                }
+            }
+        } catch {
+            // Ignore errors - process may not have any listening ports
+        }
+        
+        return ports.sorted()
+    }
+    
+    // MARK: - Kill Process
+    
+    /// Kill a process by PID
+    static func killProcess(pid: Int32, force: Bool = false) -> Bool {
+        let signal: Int32 = force ? SIGKILL : SIGTERM
+        let result = kill(pid, signal)
+        return result == 0
     }
     
     // MARK: - Native Process APIs
