@@ -40,7 +40,7 @@ class AppState: ObservableObject {
     }
     
     func setupTimer() {
-        let interval = TimeInterval(Settings.shared.samplingIntervalMinutes * 60)
+        let interval = TimeInterval(Settings.shared.samplingIntervalSeconds)
         refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in

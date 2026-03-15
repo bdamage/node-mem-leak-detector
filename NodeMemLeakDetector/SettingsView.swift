@@ -55,14 +55,14 @@ struct SettingsView: View {
     private var generalSettings: some View {
         Form {
             Section {
-                Picker("Auto Refresh Interval", selection: $settings.samplingIntervalMinutes) {
-                    ForEach(Settings.supportedRefreshIntervalsMinutes, id: \.self) { interval in
+                Picker("Auto Refresh Interval", selection: $settings.samplingIntervalSeconds) {
+                    ForEach(Settings.supportedRefreshIntervalsSeconds, id: \.self) { interval in
                         Text(settings.refreshIntervalLabel(for: interval)).tag(interval)
                     }
                 }
                 .pickerStyle(.menu)
                 .help("How often the app refreshes process memory usage")
-                .onChange(of: settings.samplingIntervalMinutes) { _, _ in
+                .onChange(of: settings.samplingIntervalSeconds) { _, _ in
                     appState.setupTimer()
                 }
                 

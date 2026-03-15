@@ -120,13 +120,13 @@ struct NotificationLogEntry: Codable {
 
 class Settings: ObservableObject {
     static let shared = Settings()
-    static let supportedRefreshIntervalsMinutes: [Int] = [1, 2, 5, 10, 15, 30, 60]
+    static let supportedRefreshIntervalsSeconds: [Int] = [10, 20, 30, 60, 120, 300, 600, 900, 1800, 3600]
 
     private let defaults: UserDefaults
 
-    @Published var samplingIntervalMinutes: Int {
+    @Published var samplingIntervalSeconds: Int {
         didSet {
-            defaults.set(samplingIntervalMinutes, forKey: "samplingIntervalMinutes")
+            defaults.set(samplingIntervalSeconds, forKey: "samplingIntervalSeconds")
         }
     }
 
@@ -175,9 +175,17 @@ class Settings: ObservableObject {
             self.defaults = .standard
         }
 
-        let savedInterval = defaults.object(forKey: "samplingIntervalMinutes") as? Int ?? 5
-        self.samplingIntervalMinutes =
-            Settings.supportedRefreshIntervalsMinutes.contains(savedInterval) ? savedInterval : 5
+        let savedIntervalSeconds: Int
+        if let seconds = defaults.object(forKey: "samplingIntervalSeconds") as? Int {
+            savedIntervalSeconds = seconds
+        } else if let legacyMinutes = defaults.object(forKey: "samplingIntervalMinutes") as? Int {
+            savedIntervalSeconds = legacyMinutes * 60
+        } else {
+            savedIntervalSeconds = 300
+        }
+
+        self.samplingIntervalSeconds =
+            Settings.supportedRefreshIntervalsSeconds.contains(savedIntervalSeconds) ? savedIntervalSeconds : 300
         self.sensitivity =
             Sensitivity(rawValue: defaults.string(forKey: "sensitivity") ?? "medium") ?? .medium
         self.notificationsEnabled = defaults.object(forKey: "notificationsEnabled") as? Bool ?? true
@@ -188,11 +196,17 @@ class Settings: ObservableObject {
         self.quietHoursEnabled = defaults.object(forKey: "quietHoursEnabled") as? Bool ?? false
     }
 
-    func refreshIntervalLabel(for minutes: Int) -> String {
+    func refreshIntervalLabel(for seconds: Int) -> String {
+        if seconds < 60 {
+            return "\(seconds) seconds"
+        }
+
+        let minutes = seconds / 60
         if minutes >= 60 {
             let hours = minutes / 60
             return hours == 1 ? "1 hour" : "\(hours) hours"
         }
+
         return minutes == 1 ? "1 minute" : "\(minutes) minutes"
     }
 

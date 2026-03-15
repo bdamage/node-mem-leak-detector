@@ -9,16 +9,34 @@ struct SparklineView: View {
     var fillColor: Color = .blue.opacity(0.2)
     var height: CGFloat = 30
     var showMinMax: Bool = false
+    @State private var horizontalOffset: CGFloat = 0
     
     var body: some View {
         GeometryReader { geometry in
             if samples.count >= 2 {
                 sparklineContent(in: geometry.size)
+                    .offset(x: horizontalOffset)
+                    .clipped()
+                    .onAppear {
+                        horizontalOffset = 0
+                    }
+                    .onChange(of: animationSignature) { _, _ in
+                        let stepX = geometry.size.width / CGFloat(max(samples.count - 1, 1))
+                        horizontalOffset = stepX
+                        withAnimation(.linear(duration: 0.22)) {
+                            horizontalOffset = 0
+                        }
+                    }
             } else {
                 noDataView
             }
         }
         .frame(height: height)
+    }
+
+    private var animationSignature: String {
+        let last = samples.last
+        return "\(samples.count)-\(last?.timestamp.timeIntervalSince1970 ?? 0)-\(last?.rssMB ?? 0)"
     }
     
     @ViewBuilder
