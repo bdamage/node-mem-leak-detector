@@ -120,7 +120,9 @@ struct NotificationLogEntry: Codable {
 
 class Settings: ObservableObject {
     static let shared = Settings()
-    static let supportedRefreshIntervalsSeconds: [Int] = [10, 20, 30, 60, 120, 300, 600, 900, 1800, 3600]
+    static let supportedRefreshIntervalsSeconds: [Int] = [
+        10, 20, 30, 60, 120, 300, 600, 900, 1800, 3600,
+    ]
 
     private let defaults: UserDefaults
 
@@ -185,7 +187,8 @@ class Settings: ObservableObject {
         }
 
         self.samplingIntervalSeconds =
-            Settings.supportedRefreshIntervalsSeconds.contains(savedIntervalSeconds) ? savedIntervalSeconds : 300
+            Settings.supportedRefreshIntervalsSeconds.contains(savedIntervalSeconds)
+            ? savedIntervalSeconds : 300
         self.sensitivity =
             Sensitivity(rawValue: defaults.string(forKey: "sensitivity") ?? "medium") ?? .medium
         self.notificationsEnabled = defaults.object(forKey: "notificationsEnabled") as? Bool ?? true
